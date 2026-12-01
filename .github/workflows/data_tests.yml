@@ -1,4 +1,4 @@
-name: Data Quality Tests and Docker Build
+name: Data Quality Tests and Docker Publish
 
 on:
   push:
@@ -6,8 +6,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
-  test-and-build:
+  test-build-and-publish:
     runs-on: ubuntu-latest
 
     steps:
@@ -29,9 +33,24 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build Docker image
+      - name: Build and load Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: false
-          tags: data-tests-demo:latest
+          load: true
+          tags: ghcr.io/nadezhda2018/mlops_automation:latest
+
+      - name: Run container smoke check
+        run: docker run --rm ghcr.io/nadezhda2018/mlops_automation:latest
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push Docker image to ghcr.io
+        if: github.event_name != 'pull_request'
+        run: docker push ghcr.io/nadezhda2018/mlops_automation:latest
